@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>261230-2228 ZIP漫画PDF対応</title>
+<style>
+:root{
+  --bg:#f5f6f8;
+  --card:#ffffff;
+  --text:#1f2328;
+  --sub:#6b7280;
+  --line:#d0d7de;
+  --accent:#2563eb;
+  --accent2:#1d4ed8;
+  --danger:#b91c1c;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+}
+.wrap{
+  width:min(1100px,calc(100% - 24px));
+  margin:20px auto 40px;
+}
+h1{
+  margin:0 0 16px;
+  font-size:24px;
+}
+.panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:16px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);
+}
+.drop{
+  min-height:150px;
+  border:2px dashed #9ca3af;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:20px;
+  cursor:pointer;
+  background:#fafafa;
+}
+.drop.drag{
+  border-color:var(--accent);
+  background:#eff6ff;
+}
+.drop strong{
+  display:block;
+  font-size:18px;
+  margin-bottom:6px;
+}
+input[type=file]{display:none}
+.controls{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin-top:14px;
+}
+.control{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+label{
+  font-size:13px;
+  color:var(--sub);
+}
+select,input[type=number]{
+  width:100%;
+  height:40px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:0 10px;
+  background:white;
+  font-size:15px;
+}
+.buttons{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:14px;
+}
+button{
+  border:0;
+  border-radius:8px;
+  padding:10px 16px;
+  font-size:15px;
+  cursor:pointer;
+}
+button.primary{
+  background:var(--accent);
+  color:white;
+}
+button.primary:hover{background:var(--accent2)}
+button.secondary{
+  background:#eef2f7;
+  color:var(--text);
+}
+button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+.status{
+  margin-top:14px;
+  font-size:14px;
+  line-height:1.7;
+}
+.progress{
+  height:10px;
+  background:#e5e7eb;
+  border-radius:999px;
+  overflow:hidden;
+  margin-top:8px;
+}
+.progress > div{
+  height:100%;
+  width:0%;
+  background:var(--accent);
+  transition:width .15s;
+}
+.meta{
+  margin-top:8px;
+  color:var(--sub);
+}
+.error{
+  color:var(--danger);
+  font-weight:600;
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:14px;
+  margin-top:16px;
+}
+.card{
+  background:white;
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px;
+}
+.card img{
+  width:100%;
+  height:auto;
+  display:block;
+  border:1px solid #e5e7eb;
+  background:white;
+}
+.card .row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-top:8px;
+}
+.card .name{
+  font-size:13px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.card a{
+  font-size:13px;
+  color:var(--accent);
+  text-decoration:none;
+  white-space:nowrap;
+}
+.note{
+  margin-top:12px;
+  color:var(--sub);
+  font-size:12px;
+  line-height:1.6;
+}
+@media (max-width:760px){
+  .controls{grid-template-columns:1fr 1fr}
+}
+@media (max-width:480px){
+  .controls{grid-template-columns:1fr}
+  h1{font-size:21px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PDF・JPEG相互変換</h1>
+
+  <div class="panel">
+    <label class="drop" id="drop" for="pdfFile">
+      <div>
+        <strong>PDFまたは画像入りZIPをここにドロップ</strong>
+        PDF → JPEG ／ ZIP → 漫画用PDF（左開き・右綴じ）
+      </div>
+    </label>
+    <input id="pdfFile" type="file" accept="application/pdf,.pdf,application/zip,application/x-zip-compressed,.zip,.cbz">
+
+    <div class="controls">
+      <div class="control">
+        <label for="scale">解像度</label>
+        <select id="scale">
+          <option value="1.5">標準</option>
+          <option value="2" selected>高画質</option>
+          <option value="3">非常に高画質</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="quality">JPEG画質</label>
+        <select id="quality">
+          <option value="0.8">80%</option>
+          <option value="0.9" selected>90%</option>
+          <option value="0.95">95%</option>
+          <option value="1">100%</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="prefix">ファイル名</label>
+        <input id="prefix" type="text" value="page" style="height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:15px">
+      </div>
+
+      <div class="control">
+        <label for="startNo">開始番号</label>
+        <input id="startNo" type="number" min="1" value="1">
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="primary" id="convert" disabled>JPEGへ変換</button>
+      <button class="secondary" id="zip" disabled>全JPEGをZIPで保存</button>
+      <button class="secondary" id="savePdf" hidden disabled>PDFを保存</button>
+      <button class="secondary" id="clear">クリア</button>
+    </div>
+
+    <div class="status" id="status">PDFまたは画像入りZIPを選択してください。</div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="meta" id="meta"></div>
+
+    <div class="note">
+      処理はブラウザ内で行われ、ファイルはサーバーへ送信しません。ページ数や解像度が大きいPDFでは、端末のメモリ使用量が増えます。
+      JPEGにはPDFのページ順で0001、0002、0003…のように固定幅の連番を付け、ZIP内も必ずPDFのページ順に並べます。
+      画像入りZIPは自動的にPDF化します。ファイル名の自然順で1画像1ページ、元の縦横比を維持し、漫画用の左開き（右綴じ）で保存します。対応画像：JPEG、PNG、WebP、GIF、BMP、AVIF（アニメーションは1ページ）。JPEGは最高画質で再圧縮します。PDFビューアにより開き方向の設定が反映されない場合があります。
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script type="module">
+// PDFの読み込み機能が必要になった時だけライブラリを取得する。
+async function loadPdfJs(){
+  const lib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+  return lib;
+}
+
+const pdfFile = document.getElementById("pdfFile");
+const drop = document.getElementById("drop");
+const convertBtn = document.getElementById("convert");
+const zipBtn = document.getElementById("zip");
+const clearBtn = document.getElementById("clear");
+const savePdfBtn = document.getElementById("savePdf");
+const statusEl = document.getElementById("status");
+const metaEl = document.getElementById("meta");
+const bar = document.getElementById("bar");
+const grid = document.getElementById("grid");
+const scaleEl = document.getElementById("scale");
+const qualityEl = document.getElementById("quality");
+const prefixEl = document.getElementById("prefix");
+const startNoEl = document.getElementById("startNo");
+
+let selectedFile = null;
+let generated = [];
+let selectedType = null;
+let busy = false;
+let pdfResult = null;
+
+function setBusy(value){
+  busy = value;
+  pdfFile.disabled = value;
+  clearBtn.disabled = value;
+  convertBtn.disabled = value || selectedType !== "pdf";
+  zipBtn.disabled = value || !generated.length;
+  savePdfBtn.disabled = value || !pdfResult;
+}
+
+function clearPdfResult(){
+  if(pdfResult) URL.revokeObjectURL(pdfResult.url);
+  pdfResult = null;
+  savePdfBtn.hidden = true;
+  savePdfBtn.disabled = true;
+}
+
+function downloadPdf(){
+  if(!pdfResult) return;
+  const a = document.createElement("a");
+  a.href = pdfResult.url;
+  a.download = pdfResult.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+savePdfBtn.addEventListener("click", downloadPdf);
+
+function setStatus(text, isError=false){
+  statusEl.textContent = text;
+  statusEl.className = isError ? "status error" : "status";
+}
+
+function clearGenerated(){
+  for(const item of generated){
+    if(item.url) URL.revokeObjectURL(item.url);
+  }
+  generated = [];
+  grid.innerHTML = "";
+  zipBtn.disabled = true;
+  bar.style.width = "0%";
+}
+
+function chooseFile(file){
+  if(busy) return;
+  clearGenerated();
+  clearPdfResult();
+  selectedFile = null;
+  selectedType = null;
+  metaEl.textContent = "";
+  convertBtn.disabled = true;
+
+  if(!file){
+    setStatus("PDFまたは画像入りZIPを選択してください。");
+    return;
+  }
+
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+  const isZip = /\.(zip|cbz)$/i.test(file.name) || ["application/zip","application/x-zip-compressed"].includes(file.type);
+  if(!isPdf && !isZip){
+    setStatus("PDFまたは画像入りZIPを選択してください。", true);
+    return;
+  }
+  selectedFile = file;
+  selectedType = isPdf ? "pdf" : "zip";
+  metaEl.textContent = `${file.name} ／ ${(file.size / 1024 / 1024).toFixed(2)} MB`;
+
+  if(isPdf){
+    convertBtn.disabled = false;
+    setStatus("準備できました。「JPEGへ変換」を押してください。");
+  }else{
+    convertZipToPdf(file);
+  }
+}
+
+pdfFile.addEventListener("change", e=>{
+  const file = e.target.files?.[0] || null;
+  e.target.value = "";
+  chooseFile(file);
+});
+
+["dragenter","dragover"].forEach(type=>{
+  drop.addEventListener(type,e=>{
+    e.preventDefault();
+    drop.classList.add("drag");
+  });
+});
+
+["dragleave","drop"].forEach(type=>{
+  drop.addEventListener(type,e=>{
+    e.preventDefault();
+    drop.classList.remove("drag");
+  });
+});
+
+drop.addEventListener("drop",e=>{
+  chooseFile(e.dataTransfer.files?.[0] || null);
+});
+
+function safeBaseName(name){
+  return name
+    .replace(/\.[^.]+$/,"")
+    .replace(/[\\/:*?"<>|]/g,"_")
+    .trim() || "pdf";
+}
+
+function padNumber(n, digits){
+  return String(n).padStart(digits,"0");
+}
+
+function canvasToBlob(canvas, quality){
+  return new Promise((resolve,reject)=>{
+    canvas.toBlob(blob=>{
+      if(blob) resolve(blob);
+      else reject(new Error("JPEG画像を作成できませんでした。"));
+    },"image/jpeg",quality);
+  });
+}
+
+
+// 漫画の読み順を設定したPDFを作る。ページ自体の順番は変更しない。
+class MangaPdfWriter {
+  constructor(){
+    this.encoder = new TextEncoder();
+    this.parts = [];
+    this.offsets = [0];
+    this.length = 0;
+    this.pages = [];
+    this.append("%PDF-1.7\n");
+    this.append(new Uint8Array([37,226,227,207,211,10]));
+  }
+  append(value){
+    const bytes = typeof value === "string" ? this.encoder.encode(value) : value;
+    this.parts.push(bytes);
+    this.length += bytes.byteLength;
+  }
+  object(id, body, stream){
+    this.offsets[id] = this.length;
+    this.append(`${id} 0 obj\n${body}`);
+    if(stream){
+      this.append("\nstream\n");
+      this.append(stream);
+      this.append("\nendstream");
+    }
+    this.append("\nendobj\n");
+  }
+  addPage(width,height,bytes,filter,colorSpace="/DeviceRGB"){
+    const imageId = 3 + this.pages.length*3;
+    const contentId = imageId+1;
+    const pageId = imageId+2;
+    // 大画像でもPDFビューアのページサイズ上限を超えないよう等比縮小する。
+    const ratio = Math.min(1,14400/Math.max(width,height));
+    const w = (width*ratio).toFixed(4);
+    const h = (height*ratio).toFixed(4);
+    const content = this.encoder.encode(`q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`);
+    this.object(imageId,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace ${colorSpace} /BitsPerComponent 8 /Filter ${filter} /Length ${bytes.byteLength} >>`,bytes);
+    this.object(contentId,`<< /Length ${content.byteLength} >>`,content);
+    this.object(pageId,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+    this.pages.push(pageId);
+  }
+  finish(){
+    if(!this.pages.length) throw new Error("画像がありません。");
+    this.object(1,"<< /Type /Catalog /Pages 2 0 R /PageLayout /TwoPageLeft /ViewerPreferences << /Direction /R2L >> >>");
+    this.object(2,`<< /Type /Pages /Count ${this.pages.length} /Kids [${this.pages.map(id=>id+" 0 R").join(" ")}] >>`);
+    const xref = this.length;
+    const count = this.offsets.length;
+    this.append(`xref\n0 ${count}\n0000000000 65535 f \n`);
+    for(let i=1;i<count;i++){
+      this.append(`${String(this.offsets[i]).padStart(10,"0")} 00000 n \n`);
+    }
+    this.append(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(this.parts,{type:"application/pdf"});
+  }
+}
+
+const imageTypes = {
+  jpg:"image/jpeg",jpeg:"image/jpeg",jfif:"image/jpeg",png:"image/png",
+  webp:"image/webp",gif:"image/gif",bmp:"image/bmp",avif:"image/avif"
+};
+const naturalOrder = new Intl.Collator("ja",{numeric:true,sensitivity:"base"});
+
+function imageEntries(zip){
+  return Object.values(zip.files).filter(entry=>{
+    if(entry.dir) return false;
+    const segments = entry.name.replace(/\\/g,"/").split("/");
+    if(segments.some(part=>part==="__MACOSX" || part.startsWith("."))) return false;
+    return Object.hasOwn(imageTypes,segments.at(-1).split(".").at(-1).toLowerCase());
+  }).sort((a,b)=>naturalOrder.compare(a.name,b.name) || (a.name<b.name?-1:a.name>b.name?1:0));
+}
+
+// 画像を元のピクセル数で描画し、透過部分は白にする。PNG等はロスレス圧縮する。
+async function imageToPdfData(entry){
+  const ext = entry.name.split(".").at(-1).toLowerCase();
+  const source = new Blob([await entry.async("uint8array")],{type:imageTypes[ext]});
+  const url = URL.createObjectURL(source);
+  const canvas = document.createElement("canvas");
+  try{
+    const img = new Image();
+    await new Promise((resolve,reject)=>{
+      img.onload = resolve;
+      img.onerror = ()=>reject(new Error("画像を開けません："+entry.name));
+      img.src = url;
+    });
+    const width = img.naturalWidth, height = img.naturalHeight;
+    if(!width || !height) throw new Error("画像サイズが不正です："+entry.name);
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d",{alpha:false,willReadFrequently:true});
+    if(!ctx) throw new Error("画像を描画できません："+entry.name);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0,0,width,height);
+    ctx.drawImage(img,0,0);
+    // JPEGは最大画質で保存し、その他は可能な限り画素を損なわずに保存する。
+    if(imageTypes[ext] !== "image/jpeg" && typeof CompressionStream === "function"){
+      const rgba = ctx.getImageData(0,0,width,height).data;
+      const rgb = new Uint8Array(width*height*3);
+      for(let i=0,j=0;i<rgba.length;i+=4,j+=3){
+        rgb[j]=rgba[i]; rgb[j+1]=rgba[i+1]; rgb[j+2]=rgba[i+2];
+      }
+      const compressed = new Blob([rgb]).stream().pipeThrough(new CompressionStream("deflate"));
+      const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
+      return {width,height,bytes,filter:"/FlateDecode"};
+    }
+    const jpeg = await canvasToBlob(canvas,1);
+    return {width,height,bytes:new Uint8Array(await jpeg.arrayBuffer()),filter:"/DCTDecode"};
+  }finally{
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 1;
+  }
+}
+
+async function convertZipToPdf(file){
+  setBusy(true);
+  try{
+    setStatus("ZIPファイルを読み込んでいます…");
+    if(typeof JSZip === "undefined") throw new Error("ZIP機能の読み込みに失敗しました。ネット接続を確認してください。");
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const entries = imageEntries(zip);
+    if(!entries.length) throw new Error("ZIP内に対応画像がありません。（JPEG、PNG、WebP、GIF、BMP、AVIF）");
+    const writer = new MangaPdfWriter();
+    for(let i=0;i<entries.length;i++){
+      const entry = entries[i];
+      setStatus(`${i+1} / ${entries.length} ページをPDFへ変換中… ${entry.name}`);
+      const data = await imageToPdfData(entry);
+      writer.addPage(data.width,data.height,data.bytes,data.filter);
+      bar.style.width = `${Math.round((i+1)/entries.length*100)}%`;
+      await new Promise(r=>setTimeout(r,0));
+    }
+    const blob = writer.finish();
+    pdfResult = {url:URL.createObjectURL(blob),name:safeBaseName(file.name)+".pdf"};
+    savePdfBtn.hidden = false;
+    metaEl.textContent = `${file.name} ／ ${entries.length}ページ ／ 左開き（右綴じ） ／ ${(blob.size/1024/1024).toFixed(2)} MB`;
+    setStatus("PDFを作成しました。ダウンロードされない場合は「PDFを保存」を押してください。");
+    downloadPdf();
+  }catch(err){
+    console.error(err);
+    clearPdfResult();
+    bar.style.width = "0%";
+    setStatus(`PDFへ変換できませんでした。${err?.message || err}`,true);
+  }finally{
+    setBusy(false);
+  }
+}
+
+convertBtn.addEventListener("click", async ()=>{
+  if(busy || !selectedFile || selectedType !== "pdf") return;
+
+  clearGenerated();
+  setBusy(true);
+
+  try{
+    setStatus("PDFを読み込んでいます…");
+
+    const pdfjsLib = await loadPdfJs();
+    const data = new Uint8Array(await selectedFile.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({data}).promise;
+
+    const total = pdf.numPages;
+    const scale = Number(scaleEl.value);
+    const quality = Number(qualityEl.value);
+    const startNo = Math.max(1,Number(startNoEl.value) || 1);
+
+    // WindowsやZIP解凍後に名前順で並べても、PDFのページ順になるように固定幅でゼロ埋めする
+    const lastNo = startNo + total - 1;
+    const digits = Math.max(4,String(lastNo).length);
+
+    const prefix = prefixEl.value.trim() || safeBaseName(selectedFile.name);
+
+    metaEl.textContent =
+      `${selectedFile.name} ／ ${total}ページ ／ 解像度 ${scale}x ／ JPEG画質 ${Math.round(quality*100)}%`;
+
+    for(let i=1;i<=total;i++){
+      setStatus(`${i} / ${total} ページを変換中…`);
+      bar.style.width = `${Math.round((i-1)/total*100)}%`;
+
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({scale});
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", {alpha:false});
+
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+
+      context.save();
+      context.fillStyle = "#ffffff";
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.restore();
+
+      await page.render({
+        canvasContext: context,
+        viewport
+      }).promise;
+
+      const blob = await canvasToBlob(canvas,quality);
+      const pageNo = startNo + i - 1;
+      const fileName = `${prefix}_${padNumber(pageNo,digits)}.jpg`;
+      const url = URL.createObjectURL(blob);
+
+      generated.push({
+        pdfPage:i,
+        pageNo,
+        blob,
+        fileName,
+        url
+      });
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = `ページ ${i}`;
+      img.loading = "lazy";
+
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = fileName;
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      link.textContent = "保存";
+
+      row.appendChild(name);
+      row.appendChild(link);
+      card.appendChild(img);
+      card.appendChild(row);
+      grid.appendChild(card);
+
+      canvas.width = 1;
+      canvas.height = 1;
+
+      bar.style.width = `${Math.round(i/total*100)}%`;
+
+      await new Promise(r=>setTimeout(r,0));
+    }
+
+    // 念のため、内部配列もPDFの実ページ順に固定する
+    generated.sort((a,b)=>a.pdfPage-b.pdfPage);
+
+    zipBtn.disabled = generated.length === 0;
+    setStatus(`${generated.length}ページをPDFのページ順でJPEGへ変換しました。`);
+  }catch(err){
+    console.error(err);
+    setStatus(`変換できませんでした。${err?.message || err}`, true);
+  }finally{
+    setBusy(false);
+  }
+});
+
+zipBtn.addEventListener("click", async ()=>{
+  if(busy || !generated.length) return;
+
+  setBusy(true);
+
+  try{
+    setStatus("ZIPファイルを作成しています…");
+
+    const zip = new JSZip();
+
+    // ZIP内の登録順も必ずPDFのページ順に固定する
+    const ordered = [...generated].sort((a,b)=>a.pdfPage-b.pdfPage);
+
+    for(let i=0;i<ordered.length;i++){
+      const item = ordered[i];
+      zip.file(item.fileName,item.blob);
+      bar.style.width = `${Math.round((i+1)/ordered.length*100)}%`;
+      await new Promise(r=>setTimeout(r,0));
+    }
+
+    const zipBlob = await zip.generateAsync(
+      {
+        type:"blob",
+        compression:"DEFLATE",
+        compressionOptions:{level:6}
+      },
+      metadata=>{
+        bar.style.width = `${Math.round(metadata.percent)}%`;
+      }
+    );
+
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement("a");
+    const base = safeBaseName(selectedFile?.name || "PDF");
+    a.href = url;
+    a.download = `${base}_JPEG.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    setStatus("ZIPファイルを作成しました。");
+  }catch(err){
+    console.error(err);
+    setStatus(`ZIP作成に失敗しました。${err?.message || err}`, true);
+  }finally{
+    setBusy(false);
+  }
+});
+
+clearBtn.addEventListener("click",()=>{
+  if(busy) return;
+  clearGenerated();
+  clearPdfResult();
+  selectedFile = null;
+  selectedType = null;
+  pdfFile.value = "";
+  convertBtn.disabled = true;
+  metaEl.textContent = "";
+  setStatus("PDFまたは画像入りZIPを選択してください。");
+});
+</script>
+</body>
+</html>
